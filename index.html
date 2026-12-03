@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>СБП QR — Генератор переводов по номеру телефона</title>
+    <title>СБП QR — Переводы по номеру телефона без ошибок</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Inter -->
@@ -14,7 +14,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
-    
+
     <script>
         tailwind.config = {
             theme: {
@@ -24,17 +24,10 @@
                     },
                     colors: {
                         tbank: '#FFDD2D',
-                        sbp: {
-                            blue: '#1D1346',
-                            purple: '#5B2B82',
-                            teal: '#009E73',
-                            orange: '#F26522',
-                            pink: '#E40046'
-                        }
                     },
                     boxShadow: {
-                        'soft': '0 10px 40px -10px rgba(0, 0, 0, 0.08)',
-                        'card': '0 4px 20px -2px rgba(15, 23, 42, 0.06)',
+                        'soft': '0 12px 36px -8px rgba(15, 23, 42, 0.08)',
+                        'card': '0 4px 20px -2px rgba(15, 23, 42, 0.05)',
                     }
                 }
             }
@@ -43,19 +36,19 @@
 
     <style>
         body {
-            background-color: #F4F6F9;
+            background-color: #F3F5F8;
             color: #0F172A;
             -webkit-tap-highlight-color: transparent;
         }
-        
-        /* Градиентная полоса в стиле СБП */
-        .sbp-gradient-bar {
+
+        /* Фирменный градиент СБП */
+        .sbp-gradient {
             background: linear-gradient(90deg, #5B2B82 0%, #E40046 35%, #F26522 70%, #009E73 100%);
         }
 
-        /* Плавное появление элементов */
+        /* Плавные переходы */
         .fade-in {
-            animation: fadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            animation: fadeIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
 
         @keyframes fadeIn {
@@ -63,8 +56,8 @@
             to { opacity: 1; transform: translateY(0); }
         }
 
-        /* Контейнер QR-кода */
-        #qrcode-container img, #qrcode-container canvas {
+        /* Контейнер QR */
+        #qrcode-box img, #qrcode-box canvas {
             margin: 0 auto;
             border-radius: 12px;
             max-width: 100%;
@@ -74,31 +67,83 @@
 </head>
 <body class="min-h-screen flex flex-col justify-between antialiased selection:bg-yellow-200 selection:text-slate-900">
 
-    <!-- Верхняя декоративная полоса СБП -->
-    <div class="h-1.5 w-full sbp-gradient-bar fixed top-0 left-0 z-50"></div>
+    <!-- Верхняя акцентная линия -->
+    <div class="h-1.5 w-full sbp-gradient fixed top-0 left-0 z-50"></div>
 
-    <!-- Уведомление (Toast) вместо alert() -->
+    <!-- Всплывающий Toast -->
     <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 transform translate-y-4">
-        <div class="bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-3 text-sm font-medium max-w-[90vw]">
+        <div class="bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-2xl flex items-center gap-3 text-sm font-medium max-w-[92vw]">
             <i id="toast-icon" data-lucide="check-circle-2" class="w-5 h-5 text-emerald-400 shrink-0"></i>
-            <span id="toast-message">Скопировано в буфер обмена</span>
+            <span id="toast-text">Скопировано</span>
         </div>
     </div>
 
-    <!-- Основной контейнер -->
-    <main class="w-full max-w-4xl mx-auto px-4 pt-8 pb-12 flex-grow">
-        
-        <!-- ========================================================= -->
-        <!-- РЕЖИМ А: ГЕНЕРАТОР QR-КОДА (Видит владелец)               -->
-        <!-- ========================================================= -->
-        <div id="generator-view" class="hidden fade-in">
-            <!-- Шапка -->
-            <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+    <!-- Модальное окно инструкции при переходе в банк отправителя -->
+    <div id="bank-launch-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl border border-slate-100 fade-in">
+            <div class="flex items-start justify-between gap-3 mb-4">
                 <div class="flex items-center gap-3">
-                    <!-- Встроенный SVG логотип СБП -->
-                    <div class="w-11 h-11 rounded-2xl bg-white shadow-card flex items-center justify-center p-2 shrink-0 border border-slate-100">
+                    <div id="modal-sender-badge" class="w-11 h-11 rounded-2xl flex items-center justify-center font-extrabold text-lg shrink-0 shadow-xs">
+                        С
+                    </div>
+                    <div>
+                        <h3 id="modal-title" class="text-base font-bold text-slate-900">Открываем банк...</h3>
+                        <p class="text-xs text-emerald-600 font-semibold flex items-center gap-1 mt-0.5">
+                            <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                            Номер получателя уже скопирован
+                        </p>
+                    </div>
+                </div>
+                <button type="button" id="close-modal-btn" class="p-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 transition-colors cursor-pointer">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <!-- Карточка-шпаргалка для вставки в банке -->
+            <div class="bg-slate-50 rounded-2xl p-4 border border-slate-200/80 space-y-2.5 mb-4">
+                <div class="flex items-center justify-between text-sm">
+                    <span class="text-slate-500">1. Номер телефона:</span>
+                    <span id="modal-phone" class="font-bold text-slate-900">+7 (999) 000-00-00</span>
+                </div>
+                <div class="flex items-center justify-between text-sm">
+                    <span class="text-slate-500">2. Банк получателя:</span>
+                    <span id="modal-recipient-bank" class="font-bold px-2.5 py-0.5 rounded-lg text-xs">Т-Банк</span>
+                </div>
+                <div id="modal-amount-row" class="hidden flex items-center justify-between text-sm">
+                    <span class="text-slate-500">3. Сумма:</span>
+                    <span id="modal-amount" class="font-bold text-slate-900">0 ₽</span>
+                </div>
+            </div>
+
+            <p class="text-xs text-slate-500 leading-relaxed mb-5">
+                В приложении <strong id="modal-sender-name" class="text-slate-700">Сбербанк</strong> выберите <strong>«Перевод по номеру телефона (СБП)»</strong>, вставьте скопированный номер и укажите банк получателя.
+            </p>
+
+            <div class="space-y-2.5">
+                <a id="modal-manual-link" href="#" class="w-full py-3.5 px-4 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm flex items-center justify-center gap-2 transition-all">
+                    <i data-lucide="external-link" class="w-4 h-4 text-tbank"></i>
+                    <span id="modal-manual-btn-text">Открыть банк вручную</span>
+                </a>
+                <button type="button" id="modal-copy-again-btn" class="w-full py-3 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200/80 text-slate-800 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all cursor-pointer">
+                    <i data-lucide="copy" class="w-4 h-4"></i>
+                    <span>Скопировать номер ещё раз</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ОСНОВНОЙ КОНТЕНТ -->
+    <main class="w-full max-w-4xl mx-auto px-4 pt-8 pb-12 flex-grow">
+
+        <!-- ========================================================= -->
+        <!-- 1. РЕЖИМ КОНСТРУКТОРА (по умолчанию, без ?p= в URL)       -->
+        <!-- ========================================================= -->
+        <section id="builder-view" class="hidden fade-in">
+            <!-- Шапка -->
+            <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-7">
+                <div class="flex items-center gap-3.5">
+                    <div class="w-12 h-12 rounded-2xl bg-white shadow-card border border-slate-100 flex items-center justify-center p-2.5 shrink-0">
                         <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
-                            <path d="M20 4L32 11V25L20 32L8 25V11L20 4Z" fill="#1D1346" fill-opacity="0.06"/>
                             <path d="M20 4L32 11L20 18L8 11L20 4Z" fill="#5B2B82"/>
                             <path d="M32 11V25L20 18V4L32 11Z" fill="#E40046"/>
                             <path d="M32 25L20 32V18L32 25Z" fill="#F26522"/>
@@ -107,44 +152,55 @@
                         </svg>
                     </div>
                     <div>
-                        <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">СБП Переводы</h1>
-                        <p class="text-xs sm:text-sm text-slate-500">Универсальный QR-код для приёма денег по номеру</p>
+                        <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">СБП QR-Визитка</h1>
+                        <p class="text-xs sm:text-sm text-slate-500">Быстрые переводы по номеру телефона с выбором банка</p>
                     </div>
                 </div>
-                
-                <div class="flex items-center gap-2 self-start sm:self-auto">
-                    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/60">
-                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                        Без комиссии и срока действия
+
+                <div class="self-start sm:self-auto">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-700 border border-slate-200/80 shadow-2xs">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                        Работает в любом браузере без ошибок
                     </span>
                 </div>
             </header>
 
-            <!-- Предупреждение для локального запуска (file:// или localhost) -->
-            <div id="local-hosting-tip" class="hidden mb-6 bg-amber-50 border border-amber-200/80 rounded-2xl p-4 flex items-start gap-3 text-sm text-amber-900">
-                <i data-lucide="info" class="w-5 h-5 text-amber-600 shrink-0 mt-0.5"></i>
-                <div>
-                    <p class="font-semibold mb-0.5">Вы открыли файл локально на устройстве</p>
-                    <p class="text-amber-800/90 text-xs leading-relaxed">
-                        Сейчас QR-код содержит локальный адрес. Чтобы другие люди могли сканировать его с телефона и попадать на экран выбора банка, загрузите этот файл на любой бесплатный хостинг (например, <strong>GitHub Pages</strong>, Netlify или Vercel). Проверить, как выглядит экран оплаты, можно прямо сейчас по кнопке <strong>«Предпросмотр экрана оплаты»</strong> под QR-кодом.
-                    </p>
-                </div>
-            </div>
-
-            <!-- Сетка: Форма настроек + Карточка QR -->
+            <!-- Сетка: Левая колонка (Настройки) + Правая колонка (QR-код) -->
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                
-                <!-- Левая колонка: Настройки перевода -->
+
+                <!-- Левая колонка: Настройки -->
                 <div class="lg:col-span-7 bg-white rounded-3xl p-6 sm:p-7 shadow-soft border border-slate-100 space-y-5">
-                    <div>
-                        <h2 class="text-lg font-bold text-slate-900">Ваши реквизиты получателя</h2>
-                        <p class="text-xs text-slate-500 mt-0.5">Данные сохраняются только в вашем браузере</p>
+                    
+                    <!-- Блок адреса сайта -->
+                    <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <label for="base-url-input" class="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
+                                <i data-lucide="globe" class="w-3.5 h-3.5 text-slate-500"></i>
+                                Адрес вашего сайта (URL)
+                            </label>
+                            <button type="button" id="reset-url-btn" class="text-[11px] font-semibold text-slate-500 hover:text-slate-900 underline cursor-pointer">
+                                Текущий адрес
+                            </button>
+                        </div>
+                        <input 
+                            type="url" 
+                            id="base-url-input" 
+                            placeholder="https://username.github.io/qr-sbp/"
+                            class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900 transition-all"
+                        >
+                        <!-- Подсказка, если адрес локальный -->
+                        <div id="local-url-warning" class="hidden flex items-start gap-2 pt-1 text-xs text-amber-800">
+                            <i data-lucide="alert-triangle" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+                            <p class="leading-relaxed">
+                                Сейчас указан локальный путь (<code class="bg-amber-100/80 px-1 rounded">file://</code>). Чтобы QR-код открывался с других телефонов, загрузите этот файл на бесплатный хостинг (например, <strong>GitHub Pages</strong> или <strong>Netlify</strong>) или впишите сюда его публичный адрес.
+                            </p>
+                        </div>
                     </div>
 
-                    <!-- Поле номера телефона -->
+                    <!-- Номер телефона получателя -->
                     <div>
-                        <label for="phone-input" class="block text-sm font-semibold text-slate-700 mb-1.5">
-                            Номер телефона (привязанный к СБП)
+                        <label for="phone-input" class="block text-sm font-bold text-slate-800 mb-1.5">
+                            Ваш номер телефона (привязанный к СБП)
                         </label>
                         <div class="relative">
                             <div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
@@ -155,25 +211,25 @@
                                 id="phone-input" 
                                 placeholder="+7 (999) 000-00-00"
                                 autocomplete="tel"
-                                class="w-full pl-11 pr-10 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-base font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:bg-white transition-all"
+                                class="w-full pl-11 pr-10 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-base font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:bg-white transition-all"
                             >
-                            <button type="button" id="clear-phone-btn" title="Очистить" class="hidden absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600">
+                            <button type="button" id="clear-phone-btn" class="hidden absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-700 cursor-pointer">
                                 <i data-lucide="x" class="w-4 h-4"></i>
                             </button>
                         </div>
                     </div>
 
-                    <!-- Выбор банка получателя -->
+                    <!-- Банк получателя -->
                     <div>
-                        <label for="bank-select" class="block text-sm font-semibold text-slate-700 mb-1.5">
-                            Ваш банк (куда придут деньги)
+                        <label for="recipient-bank-select" class="block text-sm font-bold text-slate-800 mb-1.5">
+                            Ваш банк (куда переводить деньги)
                         </label>
                         <div class="relative">
                             <select 
-                                id="bank-select" 
-                                class="w-full appearance-none pl-4 pr-10 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-base font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:bg-white transition-all cursor-pointer"
+                                id="recipient-bank-select" 
+                                class="w-full appearance-none pl-4 pr-10 py-3.5 bg-slate-50 border border-slate-200 rounded-2xl text-base font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:bg-white transition-all cursor-pointer"
                             >
-                                <!-- Заполняется через JS -->
+                                <!-- Заполняется скриптом -->
                             </select>
                             <div class="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none text-slate-500">
                                 <i data-lucide="chevron-down" class="w-5 h-5"></i>
@@ -181,10 +237,24 @@
                         </div>
                     </div>
 
-                    <!-- Сумма и комментарий (в 2 колонки на десктопе) -->
+                    <!-- Имя получателя (необязательно) -->
+                    <div>
+                        <label for="name-input" class="block text-sm font-bold text-slate-800 mb-1.5">
+                            Имя получателя <span class="text-slate-400 font-normal">(необязательно)</span>
+                        </label>
+                        <input 
+                            type="text" 
+                            id="name-input" 
+                            maxlength="40"
+                            placeholder="Например: Дмитрий З."
+                            class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-base font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:bg-white transition-all"
+                        >
+                    </div>
+
+                    <!-- Сумма и Комментарий -->
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <label for="amount-input" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                            <label for="amount-input" class="block text-sm font-bold text-slate-800 mb-1.5">
                                 Сумма, ₽ <span class="text-slate-400 font-normal">(необязательно)</span>
                             </label>
                             <div class="relative">
@@ -196,332 +266,329 @@
                                     placeholder="Любая сумма"
                                     class="w-full pl-4 pr-9 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-base font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:bg-white transition-all"
                                 >
-                                <span class="absolute inset-y-0 right-0 pr-4 flex items-center text-slate-400 font-medium">₽</span>
+                                <span class="absolute inset-y-0 right-0 pr-4 flex items-center text-slate-400 font-semibold">₽</span>
                             </div>
                         </div>
 
                         <div>
-                            <label for="comment-input" class="block text-sm font-semibold text-slate-700 mb-1.5">
-                                Назначение <span class="text-slate-400 font-normal">(необязательно)</span>
+                            <label for="comment-input" class="block text-sm font-bold text-slate-800 mb-1.5">
+                                Комментарий <span class="text-slate-400 font-normal">(необязательно)</span>
                             </label>
                             <input 
                                 type="text" 
                                 id="comment-input" 
                                 maxlength="60"
-                                placeholder="Например: За кофе / Чаевые"
+                                placeholder="За кофе / Чаевые"
                                 class="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-2xl text-base font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:bg-white transition-all"
                             >
                         </div>
                     </div>
-
-                    <!-- Режим кодирования QR -->
-                    <div class="pt-2 border-t border-slate-100">
-                        <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5">
-                            Режим работы QR-кода при сканировании
-                        </label>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                            <button type="button" id="mode-web-btn" class="p-3 rounded-2xl border-2 border-slate-900 bg-slate-900/5 text-left transition-all">
-                                <div class="flex items-center justify-between mb-1">
-                                    <span class="text-sm font-bold text-slate-900">Выбор банка на экране</span>
-                                    <i data-lucide="check-circle-2" class="w-4 h-4 text-slate-900"></i>
-                                </div>
-                                <p class="text-xs text-slate-600 leading-snug">Открывает страницу со списком всех банков отправителя (Сбер, Т-Банк и др.)</p>
-                            </button>
-
-                            <button type="button" id="mode-direct-btn" class="p-3 rounded-2xl border border-slate-200 bg-white hover:bg-slate-50 text-left transition-all">
-                                <div class="flex items-center justify-between mb-1">
-                                    <span class="text-sm font-bold text-slate-700">Прямой URI СБП</span>
-                                    <i data-lucide="circle" class="w-4 h-4 text-slate-300"></i>
-                                </div>
-                                <p class="text-xs text-slate-500 leading-snug">Стандартная глубокая ссылка для сканеров внутри банковских приложений</p>
-                            </button>
-                        </div>
-                    </div>
                 </div>
 
-                <!-- Правая колонка: Готовый QR-код и действия -->
+                <!-- Правая колонка: Визитка с QR-кодом -->
                 <div class="lg:col-span-5 bg-white rounded-3xl p-6 sm:p-7 shadow-soft border border-slate-100 flex flex-col items-center text-center">
                     
-                    <!-- Карточка-визитка с QR -->
-                    <div id="qr-visual-card" class="w-full bg-gradient-to-b from-slate-50 to-white border border-slate-200/80 rounded-3xl p-5 mb-5 relative overflow-hidden">
+                    <!-- Превью карточки -->
+                    <div class="w-full bg-gradient-to-b from-slate-50 to-white border border-slate-200/90 rounded-3xl p-5 mb-5">
                         <div class="flex items-center justify-center gap-2 mb-3">
-                            <span id="card-bank-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#FFDD2D] text-slate-900 shadow-xs">
+                            <span id="preview-bank-badge" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-extrabold bg-[#FFDD2D] text-slate-900">
                                 Т-Банк
                             </span>
-                            <span class="text-xs font-semibold text-slate-400">• СБП</span>
+                            <span class="text-xs font-bold text-slate-400">• СБП</span>
                         </div>
 
-                        <!-- Сам QR-код -->
-                        <div class="bg-white p-3.5 rounded-2xl shadow-xs border border-slate-100 inline-block mb-3">
-                            <div id="qrcode-container" class="w-[200px] h-[200px] flex items-center justify-center"></div>
+                        <div id="preview-name-label" class="hidden text-sm font-semibold text-slate-600 mb-2"></div>
+
+                        <!-- QR-код -->
+                        <div class="bg-white p-3.5 rounded-2xl shadow-2xs border border-slate-100 inline-block mb-3">
+                            <div id="qrcode-box" class="w-[200px] h-[200px] flex items-center justify-center"></div>
                         </div>
 
-                        <div id="card-phone-display" class="text-base font-bold text-slate-900 tracking-tight">
+                        <div id="preview-phone-label" class="text-base font-extrabold text-slate-900 tracking-tight">
                             +7 (999) 000-00-00
                         </div>
-                        <div id="card-extra-display" class="text-xs text-slate-500 mt-1 min-h-[16px]">
-                            Перевод по номеру телефона
+                        <div id="preview-sub-label" class="text-xs text-slate-500 mt-1">
+                            Наведите камеру для перевода по СБП
                         </div>
                     </div>
 
-                    <!-- Кнопка тестирования экрана отправителя -->
-                    <button type="button" id="preview-pay-btn" class="w-full py-3.5 px-4 mb-3 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer">
-                        <i data-lucide="eye" class="w-4 h-4 text-tbank"></i>
-                        <span>Предпросмотр экрана оплаты</span>
+                    <!-- Кнопка открытия экрана оплаты (предпросмотр) -->
+                    <button type="button" id="open-payer-preview-btn" class="w-full py-3.5 px-4 mb-3 rounded-2xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer">
+                        <i data-lucide="smartphone" class="w-4 h-4 text-tbank"></i>
+                        <span>Открыть экран оплаты (предпросмотр)</span>
                     </button>
 
-                    <!-- Кнопки Скачать и Поделиться -->
+                    <!-- Кнопки Скачать PNG и Скопировать ссылку -->
                     <div class="grid grid-cols-2 gap-2.5 w-full">
                         <button type="button" id="download-png-btn" class="py-3 px-3 rounded-2xl bg-slate-100 hover:bg-slate-200/80 active:scale-[0.99] text-slate-800 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-all cursor-pointer">
                             <i data-lucide="download" class="w-4 h-4"></i>
-                            <span>Скачать PNG</span>
+                            <span>Скачать визитку PNG</span>
                         </button>
                         <button type="button" id="copy-link-btn" class="py-3 px-3 rounded-2xl bg-slate-100 hover:bg-slate-200/80 active:scale-[0.99] text-slate-800 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition-all cursor-pointer">
                             <i data-lucide="link" class="w-4 h-4"></i>
-                            <span>Ссылка</span>
+                            <span>Скопировать ссылку</span>
                         </button>
                     </div>
                 </div>
 
             </div>
-        </div>
+        </section>
 
 
         <!-- ========================================================= -->
-        <!-- РЕЖИМ Б: ЭКРАН ВЫБОРА БАНКА (Видит тот, кто сканирует QR) -->
+        <!-- 2. РЕЖИМ ЭКРАНА ОПЛАТЫ (при сканировании ?p=... или тесте) -->
         <!-- ========================================================= -->
-        <div id="pay-view" class="hidden max-w-md mx-auto fade-in">
-            
-            <!-- Кнопка возврата (если открыто через предпросмотр или пользователь хочет создать свой) -->
-            <div class="flex items-center justify-between mb-4">
-                <button type="button" id="back-to-generator-btn" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 bg-white px-3.5 py-2 rounded-full shadow-xs border border-slate-200/60 transition-all cursor-pointer">
-                    <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
-                    <span>Создать свой QR</span>
-                </button>
-                <div class="flex items-center gap-1.5 text-xs font-bold text-slate-700 bg-white px-3 py-1.5 rounded-full shadow-xs border border-slate-200/60">
-                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                    <span>СБП • Без комиссии</span>
+        <section id="payer-view" class="hidden max-w-md mx-auto fade-in">
+
+            <!-- Верхняя плашка СБП -->
+            <div class="flex items-center justify-between mb-4 px-1">
+                <div class="flex items-center gap-2">
+                    <div class="w-7 h-7 rounded-lg bg-white shadow-2xs border border-slate-200/70 flex items-center justify-center p-1">
+                        <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
+                            <path d="M20 4L32 11L20 18L8 11L20 4Z" fill="#5B2B82"/>
+                            <path d="M32 11V25L20 18V4L32 11Z" fill="#E40046"/>
+                            <path d="M32 25L20 32V18L32 25Z" fill="#F26522"/>
+                            <path d="M20 32L8 25L20 18V32Z" fill="#009E73"/>
+                            <path d="M8 25V11L20 18L8 25Z" fill="#1D1346"/>
+                        </svg>
+                    </div>
+                    <span class="text-xs font-bold text-slate-700">Система быстрых платежей</span>
                 </div>
+                <span class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200/70 px-2.5 py-1 rounded-full">
+                    Без комиссии
+                </span>
             </div>
 
             <!-- Карточка получателя -->
             <div class="bg-white rounded-3xl p-6 shadow-soft border border-slate-100 mb-5">
-                <div class="flex items-center justify-between mb-4">
-                    <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Перевод по СБП</span>
-                    <span id="pay-recipient-bank-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-[#FFDD2D] text-slate-900">
+                <div class="flex items-center justify-between gap-2 mb-3">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Получатель перевода</span>
+                    <span id="payer-recipient-bank-badge" class="px-3 py-1 rounded-full text-xs font-extrabold bg-[#FFDD2D] text-slate-900">
                         Т-Банк
                     </span>
                 </div>
 
-                <!-- Номер телефона + кнопка быстрого копирования -->
-                <div class="flex items-center justify-between gap-3 bg-slate-50 p-3.5 rounded-2xl border border-slate-200/70 mb-4">
+                <!-- Имя получателя (если указано) -->
+                <div id="payer-name-block" class="hidden mb-3">
+                    <div class="text-lg font-extrabold text-slate-900" id="payer-name-text">Дмитрий З.</div>
+                </div>
+
+                <!-- Крупный номер телефона + кнопка копирования -->
+                <div class="flex items-center justify-between gap-3 bg-slate-50 p-3.5 rounded-2xl border border-slate-200/80">
                     <div>
-                        <div class="text-[11px] text-slate-400 font-medium">Номер получателя</div>
-                        <div id="pay-phone-display" class="text-lg font-extrabold text-slate-900 tracking-tight">
+                        <div class="text-[11px] font-medium text-slate-400">Номер телефона</div>
+                        <div id="payer-phone-text" class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight">
                             +7 (999) 000-00-00
                         </div>
                     </div>
-                    <button type="button" id="pay-copy-phone-btn" class="p-2.5 rounded-xl bg-white hover:bg-slate-100 active:scale-95 text-slate-700 border border-slate-200 shadow-2xs transition-all cursor-pointer" title="Скопировать номер">
-                        <i data-lucide="copy" class="w-4 h-4"></i>
+                    <button type="button" id="payer-copy-phone-btn" class="px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-100 active:scale-95 text-slate-800 font-semibold text-xs border border-slate-200 shadow-2xs flex items-center gap-1.5 transition-all cursor-pointer shrink-0">
+                        <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                        <span>Скопировать</span>
                     </button>
                 </div>
 
-                <!-- Блок суммы и комментария (показывается, если заданы) -->
-                <div id="pay-details-box" class="hidden space-y-2 pt-3 border-t border-slate-100">
-                    <div id="pay-amount-row" class="hidden flex items-center justify-between">
-                        <span class="text-sm text-slate-500">Сумма перевода</span>
-                        <span id="pay-amount-display" class="text-xl font-extrabold text-slate-900">0 ₽</span>
+                <!-- Сумма и комментарий (если заданы) -->
+                <div id="payer-extra-box" class="hidden mt-4 pt-4 border-t border-slate-100 space-y-2.5">
+                    <div id="payer-amount-row" class="hidden flex items-center justify-between bg-amber-50/70 border border-amber-200/60 px-3.5 py-2.5 rounded-xl">
+                        <div>
+                            <div class="text-[11px] text-amber-800/80 font-medium">Сумма к переводу</div>
+                            <div id="payer-amount-text" class="text-lg font-extrabold text-slate-900">0 ₽</div>
+                        </div>
+                        <button type="button" id="payer-copy-amount-btn" class="px-3 py-1.5 rounded-lg bg-white hover:bg-amber-50 text-slate-800 font-semibold text-xs border border-amber-200/80 flex items-center gap-1 transition-all cursor-pointer">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                            <span>Сумма</span>
+                        </button>
                     </div>
-                    <div id="pay-comment-row" class="hidden flex items-start justify-between gap-4">
-                        <span class="text-sm text-slate-500 shrink-0">Сообщение</span>
-                        <span id="pay-comment-display" class="text-sm font-medium text-slate-800 text-right"></span>
+
+                    <div id="payer-comment-row" class="hidden flex items-start justify-between gap-3 px-1">
+                        <span class="text-xs text-slate-400 shrink-0 mt-0.5">Комментарий:</span>
+                        <span id="payer-comment-text" class="text-xs sm:text-sm font-semibold text-slate-700 text-right"></span>
                     </div>
                 </div>
             </div>
 
             <!-- Выбор банка отправителя -->
             <div class="bg-white rounded-3xl p-6 shadow-soft border border-slate-100">
-                <h2 class="text-base font-bold text-slate-900 mb-1">Выберите ваш банк</h2>
-                <p class="text-xs text-slate-500 mb-4">Откроется приложение банка для подтверждения перевода</p>
+                <h2 class="text-base font-extrabold text-slate-900">Выберите ваш банк</h2>
+                <p class="text-xs text-slate-500 mt-0.5 mb-4">
+                    Нажмите на свой банк — мы скопируем номер и откроем приложение
+                </p>
 
-                <!-- Поиск по банкам -->
-                <div class="relative mb-4">
-                    <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                        <i data-lucide="search" class="w-4 h-4"></i>
-                    </div>
-                    <input 
-                        type="text" 
-                        id="bank-search-input" 
-                        placeholder="Поиск банка (например, Сбер, Т-Банк)..."
-                        class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900 focus:bg-white transition-all"
-                    >
-                </div>
-
-                <!-- Список банков -->
-                <div id="sender-banks-list" class="space-y-2 max-h-[380px] overflow-y-auto pr-1">
-                    <!-- Карточки банков генерируются через JS -->
-                </div>
-
-                <!-- Подсказка, если приложение не открылось автоматически -->
-                <div class="mt-5 pt-4 border-t border-slate-100 text-center">
-                    <p class="text-[11px] text-slate-400 leading-relaxed">
-                        Если приложение не открылось автоматически (например, вы открыли ссылку на компьютере), скопируйте номер выше и переведите через СБП в ваш банк: <strong id="pay-bank-hint-name" class="text-slate-600">Т-Банк</strong>.
-                    </p>
+                <!-- Список банков отправителя -->
+                <div id="sender-banks-container" class="space-y-2">
+                    <!-- Рендерится через JS -->
                 </div>
             </div>
 
-        </div>
+            <!-- Ненавязчивая кнопка возврата в конструктор -->
+            <div class="mt-8 text-center">
+                <button type="button" id="switch-to-builder-btn" class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 hover:text-slate-700 transition-colors cursor-pointer">
+                    <i data-lucide="qr-code" class="w-3.5 h-3.5"></i>
+                    <span>Создать свой QR-код</span>
+                </button>
+            </div>
+
+        </section>
 
     </main>
 
     <!-- Подвал -->
-    <footer class="text-center py-6 px-4 text-xs text-slate-400">
-        <p>Генератор работает локально в браузере • Ваши платёжные данные никуда не передаются</p>
+    <footer class="text-center py-5 px-4 text-xs text-slate-400">
+        <p>Безопасные переводы по СБП • Данные не передаются на сторонние серверы</p>
     </footer>
 
-    <!-- Скрытый canvas для красивого экспорта PNG карточки -->
-    <canvas id="export-canvas" class="hidden"></canvas>
+    <!-- Скрытый canvas для генерации PNG-визитки -->
+    <canvas id="card-canvas" class="hidden"></canvas>
 
     <script>
         /**
-         * Справочник российских банков-участников СБП с официальными ID НСПК,
-         * фирменными цветами и глубокими ссылками (Deep Links) для запуска приложений.
+         * Справочник банков с фирменными цветами, схемами приложений и fallback-ссылками.
+         * Без каких-либо обращений к qr.nspk.ru.
          */
         const BANKS = [
             {
-                id: '100000000004',
-                name: 'Т-Банк (Тинькофф)',
-                shortName: 'Т-Банк',
+                code: 'tbank',
+                name: 'Т-Банк',
+                fullName: 'Т-Банк (Тинькофф)',
                 bg: '#FFDD2D',
                 text: '#0F172A',
                 letter: 'Т',
-                scheme: 'tinkoffbank://',
-                keywords: 'тинькофф тбанк t-bank tinkoff'
+                deepLink: 'tinkoffbank://',
+                androidIntent: 'intent://#Intent;scheme=tinkoffbank;package=com.idamob.tinkoff.android;end',
+                webFallback: 'https://www.tbank.ru/mybank/payments/transfers/'
             },
             {
-                id: '100000000111',
+                code: 'sber',
                 name: 'Сбербанк',
-                shortName: 'Сбербанк',
+                fullName: 'Сбербанк',
                 bg: '#21A038',
                 text: '#FFFFFF',
                 letter: 'С',
-                scheme: 'sberbankonline://',
-                keywords: 'сбер sber sberbank'
+                deepLink: 'sberbankonline://payments/p2p',
+                androidIntent: 'intent://payments/p2p#Intent;scheme=sberbankonline;package=ru.sberbankmobile;end',
+                webFallback: 'https://online.sberbank.ru/'
             },
             {
-                id: '100000000008',
+                code: 'alfa',
                 name: 'Альфа-Банк',
-                shortName: 'Альфа-Банк',
+                fullName: 'Альфа-Банк',
                 bg: '#EF3124',
                 text: '#FFFFFF',
                 letter: 'А',
-                scheme: 'alfabank://',
-                keywords: 'альфа alfa alfabank'
+                deepLink: 'alfabank://',
+                androidIntent: 'intent://#Intent;scheme=alfabank;package=ru.alfabank.mobile.android;end',
+                webFallback: 'https://web.alfabank.ru/'
             },
             {
-                id: '100000000005',
+                code: 'vtb',
                 name: 'ВТБ',
-                shortName: 'ВТБ',
+                fullName: 'ВТБ',
                 bg: '#002882',
                 text: '#FFFFFF',
                 letter: 'В',
-                scheme: 'vtb24://',
-                keywords: 'втб vtb'
+                deepLink: 'vtb24://',
+                androidIntent: 'intent://#Intent;scheme=vtb24;package=ru.vtb24.mobilebanking.android;end',
+                webFallback: 'https://online.vtb.ru/'
             },
             {
-                id: '100000000273',
-                name: 'Озон Банк (Ozon)',
-                shortName: 'Озон Банк',
+                code: 'ozon',
+                name: 'Озон Банк',
+                fullName: 'Озон Банк (Ozon)',
                 bg: '#005BFF',
                 text: '#FFFFFF',
                 letter: 'O',
-                scheme: 'ozon://',
-                keywords: 'озон ozon'
+                deepLink: 'ozon://',
+                androidIntent: 'intent://#Intent;scheme=ozon;package=ru.ozon.app.android;end',
+                webFallback: 'https://finance.ozon.ru/'
             },
             {
-                id: '100000000150',
-                name: 'Яндекс Банк (Пэй)',
-                shortName: 'Яндекс Банк',
+                code: 'yandex',
+                name: 'Яндекс Банк',
+                fullName: 'Яндекс Банк (Пэй)',
                 bg: '#FC3F1D',
                 text: '#FFFFFF',
                 letter: 'Я',
-                scheme: 'yandexbank://',
-                keywords: 'яндекс yandex пэй pay'
+                deepLink: 'yandexbank://',
+                androidIntent: 'intent://#Intent;scheme=yandexbank;package=com.yandex.bank;end',
+                webFallback: 'https://bank.yandex.ru/'
             },
             {
-                id: '100000000001',
+                code: 'gazprom',
                 name: 'Газпромбанк',
-                shortName: 'Газпромбанк',
+                fullName: 'Газпромбанк',
                 bg: '#0057B8',
                 text: '#FFFFFF',
                 letter: 'Г',
-                scheme: 'gpbapp://',
-                keywords: 'газпром гпб gazprom'
+                deepLink: 'gpbapp://',
+                androidIntent: 'intent://#Intent;scheme=gpbapp;package=ru.gazprombank.android.mobilebank.app;end',
+                webFallback: 'https://ib.online.gpb.ru/'
             },
             {
-                id: '100000000007',
-                name: 'Райффайзенбанк',
-                shortName: 'Райффайзен',
-                bg: '#FEE600',
-                text: '#0F172A',
-                letter: 'Р',
-                scheme: 'raiffeisen://',
-                keywords: 'райф райффайзен raiffeisen'
-            },
-            {
-                id: '100000000013',
-                name: 'Совкомбанк (Халва)',
-                shortName: 'Совкомбанк',
+                code: 'sovcom',
+                name: 'Совкомбанк',
+                fullName: 'Совкомбанк (Халва)',
                 bg: '#0033A0',
                 text: '#FFFFFF',
                 letter: 'С',
-                scheme: 'sovcombank://',
-                keywords: 'совком халва sovcom'
+                deepLink: 'sovcombank://',
+                androidIntent: 'intent://#Intent;scheme=sovcombank;package=ru.sovcomcard.halva.v1;end',
+                webFallback: 'https://halvacard.ru/lk'
             },
             {
-                id: '100000000016',
-                name: 'Почта Банк',
-                shortName: 'Почта Банк',
-                bg: '#0055A5',
+                code: 'raif',
+                name: 'Райффайзенбанк',
+                fullName: 'Райффайзенбанк',
+                bg: '#FEE600',
+                text: '#0F172A',
+                letter: 'Р',
+                deepLink: 'raiffeisen://',
+                androidIntent: 'intent://#Intent;scheme=raiffeisen;package=ru.raiffeisennews;end',
+                webFallback: 'https://online.raiffeisen.ru/'
+            },
+            {
+                code: 'mts',
+                name: 'МТС Банк',
+                fullName: 'МТС Банк',
+                bg: '#E30611',
                 text: '#FFFFFF',
-                letter: 'П',
-                scheme: 'pochtabank://',
-                keywords: 'почта pochta'
+                letter: 'М',
+                deepLink: 'mtsbank://',
+                androidIntent: 'intent://#Intent;scheme=mtsbank;package=ru.mts.money;end',
+                webFallback: 'https://online.mtsbank.ru/'
             }
         ];
 
-        // Глобальное состояние приложения
-        const state = {
-            phoneDigits: '79990000000', // 11 цифр начиная с 7
-            bankId: '100000000004',    // Т-Банк по умолчанию
+        // Состояние конструктора
+        const builderState = {
+            baseUrl: '',
+            phoneDigits: '79990000000',
+            bankCode: 'tbank',
+            recipientName: '',
             amount: '',
-            comment: '',
-            qrMode: 'web'              // 'web' (экран выбора банка) или 'direct' (прямой URI СБП)
+            comment: ''
         };
 
-        let qrCodeInstance = null;
-        let toastTimeout = null;
+        let toastTimer = null;
 
-        // Инициализация при загрузке DOM
+        // Инициализация приложения
         document.addEventListener('DOMContentLoaded', () => {
             lucide.createIcons();
-            populateRecipientBanks();
-            loadSavedSettings();
+            initRecipientBankSelect();
+            loadBuilderState();
             bindEvents();
-            routeApp();
-            window.addEventListener('hashchange', routeApp);
+            routeByUrlParams();
         });
 
         /**
-         * Показ аккуратного всплывающего уведомления
+         * Показ всплывающего уведомления (Toast)
          */
-        function showToast(message, isError = false) {
+        function showToast(text, isWarning = false) {
             const toast = document.getElementById('toast');
-            const msgEl = document.getElementById('toast-message');
+            const textEl = document.getElementById('toast-text');
             const iconEl = document.getElementById('toast-icon');
 
-            msgEl.textContent = message;
-            if (isError) {
+            textEl.textContent = text;
+            if (isWarning) {
                 iconEl.setAttribute('data-lucide', 'alert-circle');
                 iconEl.classList.remove('text-emerald-400');
                 iconEl.classList.add('text-amber-400');
@@ -535,204 +602,235 @@
             toast.classList.remove('opacity-0', 'translate-y-4');
             toast.classList.add('opacity-100', 'translate-y-0');
 
-            clearTimeout(toastTimeout);
-            toastTimeout = setTimeout(() => {
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
                 toast.classList.remove('opacity-100', 'translate-y-0');
                 toast.classList.add('opacity-0', 'translate-y-4');
             }, 3000);
         }
 
         /**
-         * Форматирование 11 цифр телефона в красивый вид +7 (XXX) XXX-XX-XX
+         * Копирование текста в буфер обмена
          */
-        function formatPhoneDisplay(rawDigits) {
-            let digits = (rawDigits || '').replace(/\D/g, '');
-            if (!digits) return '';
-            if (digits.startsWith('8')) digits = '7' + digits.slice(1);
-            if (!digits.startsWith('7')) digits = '7' + digits;
-            digits = digits.slice(0, 11);
-
-            let res = '+7';
-            if (digits.length > 1) res += ' (' + digits.slice(1, 4);
-            if (digits.length >= 4) res += ') ';
-            if (digits.length > 4) res += digits.slice(4, 7);
-            if (digits.length > 7) res += '-' + digits.slice(7, 9);
-            if (digits.length > 9) res += '-' + digits.slice(9, 11);
-            return res;
-        }
-
-        /**
-         * Копирование текста в буфер обмена (надежный кросс-браузерный метод)
-         */
-        function copyToClipboard(text, successMsg = 'Скопировано!') {
-            const textArea = document.createElement('textarea');
-            textArea.value = text;
-            textArea.style.position = 'fixed';
-            textArea.style.left = '-9999px';
-            document.body.appendChild(textArea);
-            textArea.select();
+        function copyText(text, message = 'Скопировано в буфер обмена') {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.left = '-9999px';
+            document.body.appendChild(textarea);
+            textarea.select();
             try {
                 document.execCommand('copy');
-                showToast(successMsg);
-            } catch (err) {
+                showToast(message);
+            } catch (e) {
                 showToast('Не удалось скопировать', true);
             }
-            document.body.removeChild(textArea);
+            document.body.removeChild(textarea);
         }
 
         /**
-         * Заполнение выпадающего списка банков получателя
+         * Форматирование 11 цифр телефона в +7 (999) 000-00-00
          */
-        function populateRecipientBanks() {
-            const select = document.getElementById('bank-select');
-            select.innerHTML = BANKS.map(bank => 
-                `<option value="${bank.id}">${bank.name}</option>`
+        function formatPhone(digitsRaw) {
+            let d = (digitsRaw || '').replace(/\D/g, '');
+            if (!d) return '';
+            if (d.startsWith('8')) d = '7' + d.slice(1);
+            if (!d.startsWith('7')) d = '7' + d;
+            d = d.slice(0, 11);
+
+            let out = '+7';
+            if (d.length > 1) out += ' (' + d.slice(1, 4);
+            if (d.length >= 4) out += ') ';
+            if (d.length > 4) out += d.slice(4, 7);
+            if (d.length > 7) out += '-' + d.slice(7, 9);
+            if (d.length > 9) out += '-' + d.slice(9, 11);
+            return out;
+        }
+
+        /**
+         * Заполнение селекта банков получателя
+         */
+        function initRecipientBankSelect() {
+            const select = document.getElementById('recipient-bank-select');
+            select.innerHTML = BANKS.map(b => 
+                `<option value="${b.code}">${b.fullName}</option>`
             ).join('');
         }
 
         /**
-         * Загрузка сохранённых настроек из localStorage
+         * Получение чистого базового URL текущей страницы (без ? и #)
          */
-        function loadSavedSettings() {
-            try {
-                const savedPhone = localStorage.getItem('sbp_qr_phone');
-                const savedBank = localStorage.getItem('sbp_qr_bank');
-                if (savedPhone && savedPhone.length === 11) {
-                    state.phoneDigits = savedPhone;
-                }
-                if (savedBank && BANKS.some(b => b.id === savedBank)) {
-                    state.bankId = savedBank;
-                }
-            } catch (e) {
-                // Игнорируем ограничения localStorage в приватном режиме
-            }
-
-            const phoneInput = document.getElementById('phone-input');
-            phoneInput.value = formatPhoneDisplay(state.phoneDigits);
-            document.getElementById('bank-select').value = state.bankId;
-            toggleClearButton();
+        function getCleanCurrentUrl() {
+            return window.location.href.split('?')[0].split('#')[0];
         }
 
         /**
-         * Сохранение настроек в localStorage
+         * Загрузка настроек конструктора из localStorage
          */
-        function saveSettings() {
+        function loadBuilderState() {
+            const currentCleanUrl = getCleanCurrentUrl();
+            const isHttp = currentCleanUrl.startsWith('http://') || currentCleanUrl.startsWith('https://');
+
             try {
-                if (state.phoneDigits.length === 11) {
-                    localStorage.setItem('sbp_qr_phone', state.phoneDigits);
+                const saved = JSON.parse(localStorage.getItem('sbp_qr_builder_v2') || '{}');
+                if (saved.baseUrl) {
+                    builderState.baseUrl = saved.baseUrl;
+                } else {
+                    builderState.baseUrl = isHttp ? currentCleanUrl : '';
                 }
-                localStorage.setItem('sbp_qr_bank', state.bankId);
+                if (saved.phoneDigits) builderState.phoneDigits = saved.phoneDigits;
+                if (saved.bankCode && BANKS.some(b => b.code === saved.bankCode)) {
+                    builderState.bankCode = saved.bankCode;
+                }
+                if (saved.recipientName) builderState.recipientName = saved.recipientName;
+                if (saved.amount) builderState.amount = saved.amount;
+                if (saved.comment) builderState.comment = saved.comment;
+            } catch (e) {
+                builderState.baseUrl = isHttp ? currentCleanUrl : '';
+            }
+
+            // Заполняем поля формы
+            document.getElementById('base-url-input').value = builderState.baseUrl;
+            document.getElementById('phone-input').value = formatPhone(builderState.phoneDigits);
+            document.getElementById('recipient-bank-select').value = builderState.bankCode;
+            document.getElementById('name-input').value = builderState.recipientName;
+            document.getElementById('amount-input').value = builderState.amount;
+            document.getElementById('comment-input').value = builderState.comment;
+
+            updateClearPhoneVisibility();
+            checkBaseUrlWarning();
+        }
+
+        /**
+         * Сохранение настроек конструктора в localStorage
+         */
+        function saveBuilderState() {
+            try {
+                localStorage.setItem('sbp_qr_builder_v2', JSON.stringify(builderState));
             } catch (e) {}
         }
 
-        function toggleClearButton() {
-            const btn = document.getElementById('clear-phone-btn');
-            const val = document.getElementById('phone-input').value;
-            if (val.length > 3) {
-                btn.classList.remove('hidden');
+        /**
+         * Проверка, является ли baseUrl локальным или пустым
+         */
+        function checkBaseUrlWarning() {
+            const warningEl = document.getElementById('local-url-warning');
+            const url = (builderState.baseUrl || '').trim();
+            const isPublic = url.startsWith('http://') || url.startsWith('https://');
+            if (!isPublic) {
+                warningEl.classList.remove('hidden');
             } else {
-                btn.classList.add('hidden');
+                warningEl.classList.add('hidden');
             }
         }
 
-        /**
-         * Маршрутизатор между экраном генератора (Mode A) и экраном оплаты (Mode B)
-         */
-        function routeApp() {
-            const hash = window.location.hash || '';
-            const generatorView = document.getElementById('generator-view');
-            const payView = document.getElementById('pay-view');
+        function updateClearPhoneVisibility() {
+            const btn = document.getElementById('clear-phone-btn');
+            const val = document.getElementById('phone-input').value;
+            if (val.length > 3) btn.classList.remove('hidden');
+            else btn.classList.add('hidden');
+        }
 
-            if (hash.startsWith('#pay')) {
-                generatorView.classList.add('hidden');
-                payView.classList.remove('hidden');
-                renderPayScreen(hash);
+        /**
+         * Определение режима работы по параметрам URL (?p=...)
+         */
+        function routeByUrlParams() {
+            const params = new URLSearchParams(window.location.search);
+            const phoneParam = params.get('p');
+
+            const builderView = document.getElementById('builder-view');
+            const payerView = document.getElementById('payer-view');
+
+            if (phoneParam) {
+                // Режим экрана оплаты (Mode 2)
+                builderView.classList.add('hidden');
+                payerView.classList.remove('hidden');
+                renderPayerScreen({
+                    phone: phoneParam,
+                    bank: params.get('b') || 'tbank',
+                    name: params.get('n') || '',
+                    amount: params.get('s') || '',
+                    comment: params.get('c') || ''
+                });
             } else {
-                payView.classList.add('hidden');
-                generatorView.classList.remove('hidden');
-                checkHostingEnvironment();
-                updateGenerator();
+                // Режим конструктора (Mode 1)
+                payerView.classList.add('hidden');
+                builderView.classList.remove('hidden');
+                renderBuilderPreview();
             }
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
         /**
-         * Проверка локального запуска, чтобы подсказать пользователю про хостинг
+         * Сборка итоговой ссылки с параметрами ?p=...&b=...&n=...&s=...&c=...
          */
-        function checkHostingEnvironment() {
-            const tip = document.getElementById('local-hosting-tip');
-            const protocol = window.location.protocol;
-            const host = window.location.hostname;
-            if (protocol === 'file:' || host === 'localhost' || host === '127.0.0.1') {
-                tip.classList.remove('hidden');
-            } else {
-                tip.classList.add('hidden');
+        function buildShareUrl() {
+            let base = (builderState.baseUrl || '').trim();
+            if (!base) {
+                base = getCleanCurrentUrl();
             }
+            const cleanBase = base.split('?')[0].split('#')[0];
+
+            const params = new URLSearchParams();
+            const phone = builderState.phoneDigits.length === 11 ? builderState.phoneDigits : '79990000000';
+            params.set('p', phone);
+            params.set('b', builderState.bankCode);
+
+            if (builderState.recipientName.trim()) {
+                params.set('n', builderState.recipientName.trim());
+            }
+            if (builderState.amount && Number(builderState.amount) > 0) {
+                params.set('s', builderState.amount);
+            }
+            if (builderState.comment.trim()) {
+                params.set('c', builderState.comment.trim());
+            }
+
+            return `${cleanBase}?${params.toString()}`;
         }
 
         /**
-         * Формирование URL для кодирования в QR-код
+         * Обновление превью карточки и перерисовка QR-кода в конструкторе
          */
-        function buildTargetUrl() {
-            const phone = state.phoneDigits.length === 11 ? state.phoneDigits : '79990000000';
-            const bank = BANKS.find(b => b.id === state.bankId) || BANKS[0];
+        function renderBuilderPreview() {
+            const bank = BANKS.find(b => b.code === builderState.bankCode) || BANKS[0];
+            const formattedPhone = formatPhone(builderState.phoneDigits) || '+7 (999) 000-00-00';
 
-            if (state.qrMode === 'direct') {
-                // Прямой стандартный URI СБП для банковских сканеров
-                let sbpUri = `https://qr.nspk.ru/proxyapp?type=01&bank=${bank.id}&phone=${phone}&cur=RUB`;
-                if (state.amount && Number(state.amount) > 0) {
-                    sbpUri += `&sum=${Math.round(Number(state.amount) * 100)}`;
-                }
-                return sbpUri;
-            } else {
-                // Универсальная ссылка на страницу выбора банка этого же приложения
-                const baseUrl = window.location.href.split('#')[0];
-                const params = new URLSearchParams();
-                params.set('phone', phone);
-                params.set('bank', bank.id);
-                if (state.amount && Number(state.amount) > 0) {
-                    params.set('amount', state.amount);
-                }
-                if (state.comment.trim()) {
-                    params.set('comment', state.comment.trim());
-                }
-                return `${baseUrl}#pay?${params.toString()}`;
-            }
-        }
-
-        /**
-         * Обновление превью карточки и перерисовка QR-кода
-         */
-        function updateGenerator() {
-            const bank = BANKS.find(b => b.id === state.bankId) || BANKS[0];
-            const formattedPhone = formatPhoneDisplay(state.phoneDigits) || '+7 (999) 000-00-00';
-
-            // Обновляем бейдж банка на карточке
-            const badge = document.getElementById('card-bank-badge');
-            badge.textContent = bank.shortName;
+            // Бейдж банка
+            const badge = document.getElementById('preview-bank-badge');
+            badge.textContent = bank.name;
             badge.style.backgroundColor = bank.bg;
             badge.style.color = bank.text;
 
-            // Обновляем номер и подпись
-            document.getElementById('card-phone-display').textContent = formattedPhone;
-            
-            const extraParts = [];
-            if (state.amount && Number(state.amount) > 0) {
-                extraParts.push(`${Number(state.amount).toLocaleString('ru-RU')} ₽`);
+            // Имя получателя
+            const nameLabel = document.getElementById('preview-name-label');
+            if (builderState.recipientName.trim()) {
+                nameLabel.textContent = builderState.recipientName.trim();
+                nameLabel.classList.remove('hidden');
+            } else {
+                nameLabel.classList.add('hidden');
             }
-            if (state.comment.trim()) {
-                extraParts.push(state.comment.trim());
+
+            // Номер и дополнительная подпись
+            document.getElementById('preview-phone-label').textContent = formattedPhone;
+
+            const parts = [];
+            if (builderState.amount && Number(builderState.amount) > 0) {
+                parts.push(`${Number(builderState.amount).toLocaleString('ru-RU')} ₽`);
             }
-            document.getElementById('card-extra-display').textContent = 
-                extraParts.length > 0 ? extraParts.join(' • ') : 'Перевод по номеру телефона';
+            if (builderState.comment.trim()) {
+                parts.push(builderState.comment.trim());
+            }
+            document.getElementById('preview-sub-label').textContent = 
+                parts.length > 0 ? parts.join(' • ') : 'Наведите камеру для перевода по СБП';
 
-            // Генерируем QR-код
-            const targetUrl = buildTargetUrl();
-            const container = document.getElementById('qrcode-container');
-            container.innerHTML = '';
+            // Генерация QR-кода
+            const shareUrl = buildShareUrl();
+            const qrContainer = document.getElementById('qrcode-box');
+            qrContainer.innerHTML = '';
 
-            qrCodeInstance = new QRCode(container, {
-                text: targetUrl,
+            new QRCode(qrContainer, {
+                text: shareUrl,
                 width: 200,
                 height: 200,
                 colorDark: '#0F172A',
@@ -742,360 +840,392 @@
         }
 
         /**
-         * Отрисовка экрана оплаты (Mode B) при сканировании QR-кода
+         * Отрисовка экрана оплаты (Mode 2)
          */
-        function renderPayScreen(hash) {
-            const queryString = hash.includes('?') ? hash.split('?')[1] : '';
-            const params = new URLSearchParams(queryString);
+        function renderPayerScreen(data) {
+            const recipientBank = BANKS.find(b => b.code === data.bank) || BANKS[0];
+            const cleanDigits = (data.phone || '79990000000').replace(/\D/g, '');
+            const formattedPhone = formatPhone(cleanDigits) || '+7 (999) 000-00-00';
+            const copyablePhone = '+' + (cleanDigits.startsWith('7') ? cleanDigits : '7' + cleanDigits);
 
-            const phoneRaw = params.get('phone') || state.phoneDigits || '79990000000';
-            const bankId = params.get('bank') || state.bankId || '100000000004';
-            const amount = params.get('amount') || '';
-            const comment = params.get('comment') || '';
-
-            const recipientBank = BANKS.find(b => b.id === bankId) || BANKS[0];
-            const formattedPhone = formatPhoneDisplay(phoneRaw);
-
-            // Заполняем данные получателя
-            const badge = document.getElementById('pay-recipient-bank-badge');
-            badge.textContent = recipientBank.shortName;
+            // Бейдж банка получателя
+            const badge = document.getElementById('payer-recipient-bank-badge');
+            badge.textContent = recipientBank.name;
             badge.style.backgroundColor = recipientBank.bg;
             badge.style.color = recipientBank.text;
 
-            document.getElementById('pay-phone-display').textContent = formattedPhone;
-            document.getElementById('pay-bank-hint-name').textContent = recipientBank.shortName;
+            // Имя получателя
+            const nameBlock = document.getElementById('payer-name-block');
+            if (data.name) {
+                document.getElementById('payer-name-text').textContent = data.name;
+                nameBlock.classList.remove('hidden');
+            } else {
+                nameBlock.classList.add('hidden');
+            }
 
-            // Кнопка копирования номера
-            document.getElementById('pay-copy-phone-btn').onclick = () => {
-                copyToClipboard('+' + phoneRaw.replace(/\D/g, ''), `Номер ${formattedPhone} скопирован`);
+            // Номер телефона и кнопка копирования
+            document.getElementById('payer-phone-text').textContent = formattedPhone;
+            document.getElementById('payer-copy-phone-btn').onclick = () => {
+                copyText(copyablePhone, `Номер ${formattedPhone} скопирован`);
             };
 
             // Сумма и комментарий
-            const detailsBox = document.getElementById('pay-details-box');
-            const amountRow = document.getElementById('pay-amount-row');
-            const commentRow = document.getElementById('pay-comment-row');
+            const extraBox = document.getElementById('payer-extra-box');
+            const amountRow = document.getElementById('payer-amount-row');
+            const commentRow = document.getElementById('payer-comment-row');
+            let hasExtra = false;
 
-            let hasDetails = false;
-            if (amount && Number(amount) > 0) {
-                document.getElementById('pay-amount-display').textContent = `${Number(amount).toLocaleString('ru-RU')} ₽`;
+            if (data.amount && Number(data.amount) > 0) {
+                const formattedAmount = `${Number(data.amount).toLocaleString('ru-RU')} ₽`;
+                document.getElementById('payer-amount-text').textContent = formattedAmount;
+                document.getElementById('payer-copy-amount-btn').onclick = () => {
+                    copyText(String(data.amount), `Сумма ${formattedAmount} скопирована`);
+                };
                 amountRow.classList.remove('hidden');
-                hasDetails = true;
+                hasExtra = true;
             } else {
                 amountRow.classList.add('hidden');
             }
 
-            if (comment) {
-                document.getElementById('pay-comment-display').textContent = comment;
+            if (data.comment) {
+                document.getElementById('payer-comment-text').textContent = data.comment;
                 commentRow.classList.remove('hidden');
-                hasDetails = true;
+                hasExtra = true;
             } else {
                 commentRow.classList.add('hidden');
             }
 
-            if (hasDetails) {
-                detailsBox.classList.remove('hidden');
-            } else {
-                detailsBox.classList.add('hidden');
-            }
+            if (hasExtra) extraBox.classList.remove('hidden');
+            else extraBox.classList.add('hidden');
 
-            // Рендерим список банков отправителя
-            renderSenderBanksList('', phoneRaw, recipientBank, amount);
-        }
-
-        /**
-         * Рендер списка банков отправителя с фильтрацией и запуском deep-link СБП
-         */
-        function renderSenderBanksList(filterQuery, recipientPhone, recipientBank, amount) {
-            const listEl = document.getElementById('sender-banks-list');
-            const q = filterQuery.trim().toLowerCase();
-
-            const filtered = BANKS.filter(b => 
-                !q || b.name.toLowerCase().includes(q) || b.keywords.includes(q)
-            );
-
-            if (filtered.length === 0) {
-                listEl.innerHTML = `<div class="text-center py-6 text-sm text-slate-400">Банк не найден</div>`;
-                return;
-            }
-
-            listEl.innerHTML = filtered.map(senderBank => `
+            // Рендер списка банков отправителя
+            const listContainer = document.getElementById('sender-banks-container');
+            listContainer.innerHTML = BANKS.map(senderBank => `
                 <button 
                     type="button" 
-                    data-sender-id="${senderBank.id}"
-                    class="sender-bank-item w-full flex items-center justify-between p-3 rounded-2xl border border-slate-100 hover:border-slate-300 hover:bg-slate-50 active:scale-[0.99] transition-all text-left group cursor-pointer"
+                    data-bank-code="${senderBank.code}"
+                    class="sender-bank-btn w-full flex items-center justify-between p-3 rounded-2xl border border-slate-100 hover:border-slate-300 hover:bg-slate-50 active:scale-[0.99] transition-all text-left group cursor-pointer"
                 >
                     <div class="flex items-center gap-3.5">
                         <div 
-                            class="w-10 h-10 rounded-xl flex items-center justify-center font-extrabold text-base shadow-2xs shrink-0"
+                            class="w-10 h-10 rounded-xl flex items-center justify-center font-extrabold text-base shrink-0 shadow-2xs"
                             style="background-color: ${senderBank.bg}; color: ${senderBank.text};"
                         >
                             ${senderBank.letter}
                         </div>
                         <div>
-                            <div class="font-bold text-sm text-slate-900 group-hover:text-black">${senderBank.name}</div>
-                            <div class="text-[11px] text-slate-400">Перевод по СБП</div>
+                            <div class="font-bold text-sm text-slate-900 group-hover:text-black">${senderBank.fullName}</div>
+                            <div class="text-[11px] text-slate-400">Скопировать номер и открыть банк</div>
                         </div>
                     </div>
                     <div class="w-8 h-8 rounded-full bg-slate-100 group-hover:bg-slate-200 flex items-center justify-center text-slate-500 transition-colors">
-                        <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                        <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
                     </div>
                 </button>
             `).join('');
 
             lucide.createIcons();
 
-            // Навешиваем обработчики клика на каждый банк отправителя
-            document.querySelectorAll('.sender-bank-item').forEach(btn => {
+            // Навешиваем обработчики на кнопки банков отправителя
+            document.querySelectorAll('.sender-bank-btn').forEach(btn => {
                 btn.addEventListener('click', () => {
-                    const senderId = btn.getAttribute('data-sender-id');
-                    const senderBank = BANKS.find(b => b.id === senderId);
-                    launchSenderBankApp(senderBank, recipientPhone, recipientBank, amount);
+                    const code = btn.getAttribute('data-bank-code');
+                    const senderBank = BANKS.find(b => b.code === code);
+                    handleSenderBankSelect(senderBank, copyablePhone, formattedPhone, recipientBank, data.amount);
                 });
             });
         }
 
         /**
-         * Попытка запуска приложения выбранного банка с параметрами СБП
+         * Обработка выбора банка отправителя:
+         * 1. Автоматически копирует номер телефона
+         * 2. Показывает модальное окно с понятной инструкцией
+         * 3. Через 600 мс пытается открыть приложение банка по диплинку / Intent
          */
-        function launchSenderBankApp(senderBank, recipientPhone, recipientBank, amount) {
-            const cleanPhone = recipientPhone.replace(/\D/g, '');
-            const sumParam = (amount && Number(amount) > 0) ? `&sum=${Math.round(Number(amount) * 100)}` : '';
-            
-            // Копируем номер в буфер как страховку, чтобы пользователю не пришлось его запоминать
-            copyToClipboard('+' + cleanPhone, `Открываем ${senderBank.shortName}... Номер скопирован`);
+        function handleSenderBankSelect(senderBank, copyablePhone, formattedPhone, recipientBank, amount) {
+            // 1. Автоматическое копирование номера
+            copyText(copyablePhone, `Номер ${formattedPhone} скопирован!`);
 
-            // Формируем стандартный универсальный Intent / СБП URI для выбранного банка
-            // На iOS/Android перехватывается установленным банковским приложением
-            const sbpIntentUrl = `https://qr.nspk.ru/proxyapp?type=01&bank=${recipientBank.id}&phone=${cleanPhone}&cur=RUB${sumParam}`;
-            const customSchemeUrl = `${senderBank.scheme}sbp?phone=${cleanPhone}&bank=${recipientBank.id}${sumParam}`;
+            // 2. Настройка и показ модального окна
+            const modal = document.getElementById('bank-launch-modal');
+            const senderBadge = document.getElementById('modal-sender-badge');
+            senderBadge.textContent = senderBank.letter;
+            senderBadge.style.backgroundColor = senderBank.bg;
+            senderBadge.style.color = senderBank.text;
 
-            const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+            document.getElementById('modal-title').textContent = `Открываем ${senderBank.name}...`;
+            document.getElementById('modal-sender-name').textContent = senderBank.name;
+            document.getElementById('modal-phone').textContent = formattedPhone;
 
-            if (isMobile) {
-                // Пробуем открыть через кастомную схему банка, с фолбэком на стандартный СБП-роутер
-                window.location.href = customSchemeUrl;
-                setTimeout(() => {
-                    window.location.href = sbpIntentUrl;
-                }, 600);
+            const recBadge = document.getElementById('modal-recipient-bank');
+            recBadge.textContent = recipientBank.name;
+            recBadge.style.backgroundColor = recipientBank.bg;
+            recBadge.style.color = recipientBank.text;
+
+            const modalAmountRow = document.getElementById('modal-amount-row');
+            if (amount && Number(amount) > 0) {
+                document.getElementById('modal-amount').textContent = `${Number(amount).toLocaleString('ru-RU')} ₽`;
+                modalAmountRow.classList.remove('hidden');
             } else {
-                showToast(`На телефоне здесь откроется ${senderBank.shortName}. Номер +${cleanPhone} скопирован!`, false);
+                modalAmountRow.classList.add('hidden');
             }
+
+            // Определяем платформу для выбора оптимальной ссылки запуска
+            const ua = navigator.userAgent || '';
+            const isAndroid = /Android/i.test(ua);
+            const isIOS = /iPhone|iPad|iPod/i.test(ua);
+
+            const targetLaunchUrl = isAndroid 
+                ? senderBank.androidIntent 
+                : (isIOS ? senderBank.deepLink : senderBank.webFallback);
+
+            const manualBtn = document.getElementById('modal-manual-link');
+            manualBtn.href = targetLaunchUrl;
+            document.getElementById('modal-manual-btn-text').textContent = `Открыть ${senderBank.name} вручную`;
+
+            document.getElementById('modal-copy-again-btn').onclick = () => {
+                copyText(copyablePhone, `Номер ${formattedPhone} скопирован`);
+            };
+
+            modal.classList.remove('hidden');
+            lucide.createIcons();
+
+            // 3. Попытка автоматического запуска приложения через 600 мс
+            setTimeout(() => {
+                if (isAndroid || isIOS) {
+                    window.location.href = targetLaunchUrl;
+                }
+            }, 600);
         }
 
         /**
-         * Экспорт красивой карточки с QR-кодом в PNG высокого разрешения
+         * Генерация красивой визитки PNG на Canvas и скачивание
          */
-        function downloadStyledPng() {
-            const qrCanvas = document.querySelector('#qrcode-container canvas');
+        function exportCardPng() {
+            const qrCanvas = document.querySelector('#qrcode-box canvas');
             if (!qrCanvas) {
-                showToast('QR-код ещё не сформирован', true);
+                showToast('Дождитесь генерации QR-кода', true);
                 return;
             }
 
-            const bank = BANKS.find(b => b.id === state.bankId) || BANKS[0];
-            const formattedPhone = formatPhoneDisplay(state.phoneDigits) || '+7 (999) 000-00-00';
+            const bank = BANKS.find(b => b.code === builderState.bankCode) || BANKS[0];
+            const formattedPhone = formatPhone(builderState.phoneDigits) || '+7 (999) 000-00-00';
+            const recipientName = builderState.recipientName.trim();
 
-            const canvas = document.getElementById('export-canvas');
+            const canvas = document.getElementById('card-canvas');
             const ctx = canvas.getContext('2d');
 
-            const width = 600;
-            const height = 760;
-            canvas.width = width;
-            canvas.height = height;
+            const w = 640;
+            const h = 820;
+            canvas.width = w;
+            canvas.height = h;
 
-            // Фон карточки
+            // Белый фон
             ctx.fillStyle = '#FFFFFF';
-            ctx.fillRect(0, 0, width, height);
+            ctx.fillRect(0, 0, w, h);
 
             // Верхняя полоса градиента СБП
-            const grad = ctx.createLinearGradient(0, 0, width, 0);
+            const grad = ctx.createLinearGradient(0, 0, w, 0);
             grad.addColorStop(0, '#5B2B82');
             grad.addColorStop(0.35, '#E40046');
             grad.addColorStop(0.7, '#F26522');
             grad.addColorStop(1, '#009E73');
             ctx.fillStyle = grad;
-            ctx.fillRect(0, 0, width, 16);
+            ctx.fillRect(0, 0, w, 18);
 
             // Заголовок
             ctx.fillStyle = '#0F172A';
-            ctx.font = 'bold 32px Inter, sans-serif';
+            ctx.font = '800 34px Inter, sans-serif';
             ctx.textAlign = 'center';
-            ctx.fillText('Перевод по СБП', width / 2, 85);
+            ctx.fillText('Перевод по СБП', w / 2, 85);
 
-            // Плашка банка
+            // Цветной бейдж банка получателя
             ctx.fillStyle = bank.bg;
-            const badgeW = 240;
-            const badgeH = 44;
-            const badgeX = (width - badgeW) / 2;
+            const badgeW = 260;
+            const badgeH = 46;
+            const badgeX = (w - badgeW) / 2;
             const badgeY = 112;
             ctx.beginPath();
-            ctx.roundRect(badgeX, badgeY, badgeW, badgeH, 22);
+            ctx.roundRect(badgeX, badgeY, badgeW, badgeH, 23);
             ctx.fill();
 
             ctx.fillStyle = bank.text;
-            ctx.font = 'bold 20px Inter, sans-serif';
-            ctx.fillText(bank.shortName, width / 2, badgeY + 29);
+            ctx.font = '800 21px Inter, sans-serif';
+            ctx.fillText(bank.name, w / 2, badgeY + 30);
 
-            // Рамка вокруг QR
+            // Имя получателя (если указано)
+            let qrTopY = 205;
+            if (recipientName) {
+                ctx.fillStyle = '#475569';
+                ctx.font = '600 24px Inter, sans-serif';
+                ctx.fillText(recipientName, w / 2, 195);
+                qrTopY = 225;
+            }
+
+            // Рамка под QR
             const qrSize = 360;
-            const qrX = (width - qrSize) / 2;
-            const qrY = 195;
+            const qrX = (w - qrSize) / 2;
             ctx.strokeStyle = '#E2E8F0';
             ctx.lineWidth = 3;
             ctx.beginPath();
-            ctx.roundRect(qrX - 24, qrY - 24, qrSize + 48, qrSize + 48, 32);
+            ctx.roundRect(qrX - 24, qrTopY - 24, qrSize + 48, qrSize + 48, 32);
             ctx.stroke();
 
-            // Рисуем сам QR-код
-            ctx.drawImage(qrCanvas, qrX, qrY, qrSize, qrSize);
+            // Отрисовка QR-кода
+            ctx.drawImage(qrCanvas, qrX, qrTopY, qrSize, qrSize);
 
-            // Номер телефона внизу
+            // Номер телефона
+            const phoneY = qrTopY + qrSize + 75;
             ctx.fillStyle = '#0F172A';
-            ctx.font = 'bold 30px Inter, sans-serif';
-            ctx.fillText(formattedPhone, width / 2, 635);
+            ctx.font = '800 32px Inter, sans-serif';
+            ctx.fillText(formattedPhone, w / 2, phoneY);
 
-            // Сумма или подсказка
+            // Подпись снизу
             ctx.fillStyle = '#64748B';
             ctx.font = '500 20px Inter, sans-serif';
-            let subText = 'Наведите камеру телефона для перевода';
-            if (state.amount && Number(state.amount) > 0) {
-                subText = `Сумма: ${Number(state.amount).toLocaleString('ru-RU')} ₽`;
+            let bottomLine = 'Наведите камеру для перевода по СБП';
+            if (builderState.amount && Number(builderState.amount) > 0) {
+                bottomLine = `Сумма: ${Number(builderState.amount).toLocaleString('ru-RU')} ₽ • Наведите камеру`;
             }
-            ctx.fillText(subText, width / 2, 680);
+            ctx.fillText(bottomLine, w / 2, phoneY + 42);
 
-            // Скачивание файла
+            // Скачивание
             const link = document.createElement('a');
-            link.download = `SBP-QR-${state.phoneDigits}.png`;
+            link.download = `SBP-Vizitka-${builderState.phoneDigits}.png`;
             link.href = canvas.toDataURL('image/png');
             link.click();
 
-            showToast('Карточка с QR-кодом сохранена в PNG');
+            showToast('Визитка PNG сохранена');
         }
 
         /**
-         * Привязка всех событий интерфейса
+         * Привязка всех обработчиков событий
          */
         function bindEvents() {
+            const baseUrlInput = document.getElementById('base-url-input');
             const phoneInput = document.getElementById('phone-input');
-            const clearPhoneBtn = document.getElementById('clear-phone-btn');
-            const bankSelect = document.getElementById('bank-select');
+            const bankSelect = document.getElementById('recipient-bank-select');
+            const nameInput = document.getElementById('name-input');
             const amountInput = document.getElementById('amount-input');
             const commentInput = document.getElementById('comment-input');
-            const modeWebBtn = document.getElementById('mode-web-btn');
-            const modeDirectBtn = document.getElementById('mode-direct-btn');
 
-            // Маска ввода телефона
-            phoneInput.addEventListener('input', (e) => {
-                let digits = e.target.value.replace(/\D/g, '');
-                if (digits.startsWith('8')) digits = '7' + digits.slice(1);
-                if (digits.length > 0 && !digits.startsWith('7')) digits = '7' + digits;
-                digits = digits.slice(0, 11);
-
-                state.phoneDigits = digits;
-                e.target.value = formatPhoneDisplay(digits);
-                toggleClearButton();
-                saveSettings();
-                updateGenerator();
+            // Изменение базового URL
+            baseUrlInput.addEventListener('input', (e) => {
+                builderState.baseUrl = e.target.value;
+                checkBaseUrlWarning();
+                saveBuilderState();
+                renderBuilderPreview();
             });
 
-            clearPhoneBtn.addEventListener('click', () => {
-                state.phoneDigits = '';
+            // Сброс URL на текущий адрес страницы
+            document.getElementById('reset-url-btn').addEventListener('click', () => {
+                const current = getCleanCurrentUrl();
+                builderState.baseUrl = current;
+                baseUrlInput.value = current;
+                checkBaseUrlWarning();
+                saveBuilderState();
+                renderBuilderPreview();
+                showToast('Подставлен текущий адрес страницы');
+            });
+
+            // Ввод телефона с маской
+            phoneInput.addEventListener('input', (e) => {
+                let d = e.target.value.replace(/\D/g, '');
+                if (d.startsWith('8')) d = '7' + d.slice(1);
+                if (d.length > 0 && !d.startsWith('7')) d = '7' + d;
+                d = d.slice(0, 11);
+
+                builderState.phoneDigits = d;
+                e.target.value = formatPhone(d);
+                updateClearPhoneVisibility();
+                saveBuilderState();
+                renderBuilderPreview();
+            });
+
+            // Очистка поля телефона
+            document.getElementById('clear-phone-btn').addEventListener('click', () => {
+                builderState.phoneDigits = '';
                 phoneInput.value = '';
                 phoneInput.focus();
-                toggleClearButton();
-                updateGenerator();
+                updateClearPhoneVisibility();
+                renderBuilderPreview();
             });
 
+            // Выбор банка получателя
             bankSelect.addEventListener('change', (e) => {
-                state.bankId = e.target.value;
-                saveSettings();
-                updateGenerator();
+                builderState.bankCode = e.target.value;
+                saveBuilderState();
+                renderBuilderPreview();
             });
 
+            // Имя получателя
+            nameInput.addEventListener('input', (e) => {
+                builderState.recipientName = e.target.value;
+                saveBuilderState();
+                renderBuilderPreview();
+            });
+
+            // Сумма
             amountInput.addEventListener('input', (e) => {
-                state.amount = e.target.value;
-                updateGenerator();
+                builderState.amount = e.target.value;
+                saveBuilderState();
+                renderBuilderPreview();
             });
 
+            // Комментарий
             commentInput.addEventListener('input', (e) => {
-                state.comment = e.target.value;
-                updateGenerator();
+                builderState.comment = e.target.value;
+                saveBuilderState();
+                renderBuilderPreview();
             });
 
-            // Переключение режима кодирования QR
-            modeWebBtn.addEventListener('click', () => {
-                state.qrMode = 'web';
-                modeWebBtn.className = 'p-3 rounded-2xl border-2 border-slate-900 bg-slate-900/5 text-left transition-all';
-                modeWebBtn.querySelector('i').setAttribute('data-lucide', 'check-circle-2');
-                modeWebBtn.querySelector('i').className = 'w-4 h-4 text-slate-900';
-
-                modeDirectBtn.className = 'p-3 rounded-2xl border border-slate-200 bg-white hover:bg-slate-50 text-left transition-all';
-                modeDirectBtn.querySelector('i').setAttribute('data-lucide', 'circle');
-                modeDirectBtn.querySelector('i').className = 'w-4 h-4 text-slate-300';
-
-                lucide.createIcons();
-                updateGenerator();
-            });
-
-            modeDirectBtn.addEventListener('click', () => {
-                state.qrMode = 'direct';
-                modeDirectBtn.className = 'p-3 rounded-2xl border-2 border-slate-900 bg-slate-900/5 text-left transition-all';
-                modeDirectBtn.querySelector('i').setAttribute('data-lucide', 'check-circle-2');
-                modeDirectBtn.querySelector('i').className = 'w-4 h-4 text-slate-900';
-
-                modeWebBtn.className = 'p-3 rounded-2xl border border-slate-200 bg-white hover:bg-slate-50 text-left transition-all';
-                modeWebBtn.querySelector('i').setAttribute('data-lucide', 'circle');
-                modeWebBtn.querySelector('i').className = 'w-4 h-4 text-slate-300';
-
-                lucide.createIcons();
-                updateGenerator();
-            });
-
-            // Кнопка предпросмотра экрана оплаты
-            document.getElementById('preview-pay-btn').addEventListener('click', () => {
-                if (state.phoneDigits.length < 11) {
-                    showToast('Введите полный 11-значный номер телефона', true);
+            // Открыть предпросмотр экрана оплаты прямо на этой странице
+            document.getElementById('open-payer-preview-btn').addEventListener('click', () => {
+                if (builderState.phoneDigits.length < 11) {
+                    showToast('Введите корректный 11-значный номер телефона', true);
                     phoneInput.focus();
                     return;
                 }
-                const baseUrl = window.location.href.split('#')[0];
                 const params = new URLSearchParams();
-                params.set('phone', state.phoneDigits);
-                params.set('bank', state.bankId);
-                if (state.amount && Number(state.amount) > 0) params.set('amount', state.amount);
-                if (state.comment.trim()) params.set('comment', state.comment.trim());
+                params.set('p', builderState.phoneDigits);
+                params.set('b', builderState.bankCode);
+                if (builderState.recipientName.trim()) params.set('n', builderState.recipientName.trim());
+                if (builderState.amount && Number(builderState.amount) > 0) params.set('s', builderState.amount);
+                if (builderState.comment.trim()) params.set('c', builderState.comment.trim());
 
-                window.location.hash = `pay?${params.toString()}`;
+                const newUrl = `${window.location.pathname}?${params.toString()}`;
+                history.pushState({}, '', newUrl);
+                routeByUrlParams();
             });
 
-            // Возврат из экрана оплаты в генератор
-            document.getElementById('back-to-generator-btn').addEventListener('click', () => {
-                history.pushState('', document.title, window.location.pathname + window.location.search);
-                routeApp();
+            // Возврат из экрана оплаты в конструктор
+            document.getElementById('switch-to-builder-btn').addEventListener('click', () => {
+                history.pushState({}, '', window.location.pathname);
+                routeByUrlParams();
             });
 
-            // Поиск по банкам на экране оплаты
-            document.getElementById('bank-search-input').addEventListener('input', (e) => {
-                const hash = window.location.hash || '';
-                const queryString = hash.includes('?') ? hash.split('?')[1] : '';
-                const params = new URLSearchParams(queryString);
-                const phoneRaw = params.get('phone') || state.phoneDigits;
-                const bankId = params.get('bank') || state.bankId;
-                const amount = params.get('amount') || '';
-                const recipientBank = BANKS.find(b => b.id === bankId) || BANKS[0];
-
-                renderSenderBanksList(e.target.value, phoneRaw, recipientBank, amount);
-            });
-
-            // Скачать PNG
-            document.getElementById('download-png-btn').addEventListener('click', downloadStyledPng);
-
-            // Скопировать ссылку
+            // Кнопка «Скопировать ссылку»
             document.getElementById('copy-link-btn').addEventListener('click', () => {
-                const url = buildTargetUrl();
-                copyToClipboard(url, 'Ссылка для перевода скопирована');
+                const url = buildShareUrl();
+                copyText(url, 'Ссылка для перевода скопирована');
             });
+
+            // Кнопка «Скачать визитку PNG»
+            document.getElementById('download-png-btn').addEventListener('click', exportCardPng);
+
+            // Закрытие модального окна запуска банка
+            document.getElementById('close-modal-btn').addEventListener('click', () => {
+                document.getElementById('bank-launch-modal').classList.add('hidden');
+            });
+            document.getElementById('bank-launch-modal').addEventListener('click', (e) => {
+                if (e.target.id === 'bank-launch-modal') {
+                    document.getElementById('bank-launch-modal').classList.add('hidden');
+                }
+            });
+
+            // Поддержка кнопок Назад/Вперёд в браузере
+            window.addEventListener('popstate', routeByUrlParams);
         }
     </script>
 </body>
-  </html>
+</html>
